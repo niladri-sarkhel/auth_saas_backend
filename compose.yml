@@ -64,6 +64,8 @@ services:
     image: axllent/mailpit:latest
     container_name: ${APP_NAME:-auth_saas}_mailpit
     restart: unless-stopped
+    environment:
+      MP_API_CORS: "*"
     ports:
       - "8025:8025" # Web UI port
       - "1025:1025" # SMTP server port
