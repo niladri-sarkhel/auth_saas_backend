@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon",
-    "start": "node --env-file=.env.production index.js",
+    "start": "node index.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "generate:env": "env-example-gen -i .env.dev -o .env.example",

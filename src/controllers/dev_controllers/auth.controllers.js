@@ -3,9 +3,6 @@ import { BadRequestError } from "#errors";
 import { devAuthServices } from "#services";
 import { logger } from "#utils";
 
-const REFRESH_COOKIE_NAME = env.REFRESH_COOKIE_NAME || "dev_refresh_token";
-const REFRESH_TTL_SEC = env.REFRESH_TTL_SECONDS || 604800;
-
 export class DevAuthControllersClass {
     _getClientMeta = (req) => ({
         userAgent: req.headers["user-agent"] || null,
@@ -16,33 +13,30 @@ export class DevAuthControllersClass {
             null,
     });
 
+    _getRefreshCookieOptions = () => ({
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+        path: `${env.API_PREFIX || "/api/v1"}/dev/auth`,
+    });
+
     _setRefreshCookie = (res, refreshToken, expiresAt) => {
-        const isProd = env.NODE_ENV === "production";
         const maxAgeMs = expiresAt
             ? Math.max(0, new Date(expiresAt).getTime() - Date.now())
-            : REFRESH_TTL_SEC * 1000;
+            : env.REFRESH_TTL_SECONDS * 1000;
 
-        res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-            httpOnly: true,
-            secure: isProd,
-            sameSite: isProd ? "strict" : "lax",
-            path: `${env.API_PREFIX || "/api/v1"}/dev/auth`,
+        res.cookie(env.DEV_REFRESH_COOKIE_NAME, refreshToken, {
+            ...this._getRefreshCookieOptions(),
             maxAge: maxAgeMs,
         });
     };
 
     _clearRefreshCookie = (res) => {
-        const isProd = env.NODE_ENV === "production";
-        res.clearCookie(REFRESH_COOKIE_NAME, {
-            httpOnly: true,
-            secure: isProd,
-            sameSite: isProd ? "strict" : "lax",
-            path: `${env.API_PREFIX || "/api/v1"}/dev/auth`,
-        });
+        res.clearCookie(env.DEV_REFRESH_COOKIE_NAME, this._getRefreshCookieOptions());
     };
 
     _extractRefreshToken = (req) =>
-        req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
+        req.cookies?.[env.DEV_REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
 
     // =========================================================================
     // 1. SIGNUP (Request OTP -> Verify OTP)

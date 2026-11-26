@@ -1,0 +1,7 @@
+api.local {
+    reverse_proxy localhost:3000
+}
+
+frontend.local {
+    reverse_proxy localhost:5173
+}

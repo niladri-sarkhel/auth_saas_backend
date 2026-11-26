@@ -70,3 +70,12 @@ docker exec -it auth_saas_nodejs sh
 ```
 dozzle username : blue
 dozzle password : malawolf04
+
+### how to login to adminer using the connection string
+psql "postgresql://blue:postgres_pw_1234@localhost:5432/auth_saas_db"
+
+- System: PostgreSQL 
+- Server: 172.17.0.1 or host.docker.internal:5432
+- Username: blue
+- Password: postgres_pw_1234
+- Database: auth_saas_db   

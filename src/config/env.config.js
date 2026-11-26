@@ -19,6 +19,15 @@ const envSchema = joi.object({
                 "APP_URL must be a valid URL starting with http:// or https://",
         }),
 
+    FRONTEND_URL: joi
+        .string()
+        .pattern(/^https?:\/\/[^\s,]+(\s*,\s*https?:\/\/[^\s,]+)*$/)
+        .required()
+        .messages({
+            "string.pattern.base":
+                "FRONTEND_URL must be a valid URL (or comma-separated URLs) starting with http:// or https://",
+        }),
+
     API_PREFIX: joi.string().default("/api/v1"),
 
     LOG_LEVEL: joi
@@ -67,11 +76,29 @@ const envSchema = joi.object({
 
     SMTP_FROM: joi.string().required(),
 
+    ACCESS_TOKEN_TTL: joi.string().default("15m"),
+
+    BCRYPT_ROUNDS: joi.number().integer().positive().default(12),
+
+    MAX_OTP_ATTEMPTS: joi.number().integer().positive().default(5),
+
+    DELETION_GRACE_DAYS: joi.number().integer().positive().default(30),
+
+    MAX_FAILED_LOGINS: joi.number().integer().positive().default(5),
+
+    CHALLENGE_TTL_SECONDS: joi.number().integer().positive().default(300),
+
+    LOGIN_LOCK_TTL_SECONDS: joi.number().integer().positive().default(900),
+
     OTP_TTL_SECONDS: joi.number().integer().positive().default(300),
+
+    EMAIL_CHANGE_TTL_SECONDS: joi.number().integer().positive().default(600),
 
     REFRESH_TTL_SECONDS: joi.number().integer().positive().default(604800),
 
     DUMMY_PASSWORD_HASH: joi.string().required(),
+
+    DEV_REFRESH_COOKIE_NAME: joi.string().default("dev_refresh_token"),
 
     REFRESH_COOKIE_NAME: joi.string().default("refresh_token"),
 

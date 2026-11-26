@@ -19,15 +19,6 @@ import {
     logger,
 } from "#utils";
 
-const BCRYPT_ROUNDS = 12;
-const OTP_TTL_SEC = env.OTP_TTL_SECONDS || 300;
-const REFRESH_TTL_SEC = env.REFRESH_TTL_SECONDS || 604800;
-const ACCESS_TOKEN_TTL = "15m";
-const CHALLENGE_TTL_SEC = 300;
-const MAX_OTP_ATTEMPTS = 5;
-const MAX_FAILED_LOGINS = 5;
-const LOGIN_LOCK_TTL_SEC = 900; // 15 minutes
-
 const devAccessSecret = new TextEncoder().encode(env.JWT_SECRET);
 
 export class DevAuthServicesClass {
@@ -54,7 +45,7 @@ export class DevAuthServicesClass {
             .setIssuedAt()
             .setIssuer(env.APP_NAME || "auth_saas")
             .setAudience("dev_control_plane")
-            .setExpirationTime(ACCESS_TOKEN_TTL)
+            .setExpirationTime(env.ACCESS_TOKEN_TTL)
             .sign(devAccessSecret);
     };
 
@@ -95,7 +86,7 @@ export class DevAuthServicesClass {
     _checkLoginLockout = async (email) => {
         const key = this._failedLoginKey(email);
         const attempts = Number((await redis.get(key)) || 0);
-        if (attempts >= MAX_FAILED_LOGINS) {
+        if (attempts >= env.MAX_FAILED_LOGINS) {
             const ttl = await redis.ttl(key);
             throw new TooManyRequestsError({
                 message: "Too many failed login attempts. Try again later.",
@@ -108,7 +99,7 @@ export class DevAuthServicesClass {
         const key = this._failedLoginKey(email);
         const attempts = await redis.incr(key);
         if (attempts === 1) {
-            await redis.expire(key, LOGIN_LOCK_TTL_SEC);
+            await redis.expire(key, env.LOGIN_LOCK_TTL_SEC);
         }
     };
 
@@ -136,7 +127,7 @@ export class DevAuthServicesClass {
     }) => {
         const resolvedFamilyId = familyId || crypto.randomUUID();
         const { rawToken, tokenHash } = generateRefreshToken();
-        const expiresAt = new Date(Date.now() + REFRESH_TTL_SEC * 1000);
+        const expiresAt = new Date(Date.now() + env.REFRESH_TTL_SECONDS * 1000);
 
         const { rows } = await pool.query(
             `INSERT INTO developer_sessions (
@@ -197,7 +188,7 @@ export class DevAuthServicesClass {
 
         await this._enforceResendCooldown("signup", normalizedEmail, 60);
 
-        const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+        const passwordHash = await bcrypt.hash(password, env.BCRYPT_ROUNDS);
         const otp = generateOTP({ length: 6, asString: true });
 
         const payload = {
@@ -211,7 +202,7 @@ export class DevAuthServicesClass {
             this._pendingSignupKey(normalizedEmail),
             JSON.stringify(payload),
             "EX",
-            OTP_TTL_SEC,
+            env.OTP_TTL_SECONDS,
         );
 
         await MailService.sendEmail({
@@ -219,12 +210,12 @@ export class DevAuthServicesClass {
             otp,
             subject: `Verify your ${env.APP_NAME || "Developer"} account`,
             purposeText: "complete your developer account registration",
-            expiryMinutes: Math.ceil(OTP_TTL_SEC / 60),
+            expiryMinutes: Math.ceil(env.OTP_TTL_SECONDS / 60),
         });
 
         return {
             email: normalizedEmail,
-            expiresInSeconds: OTP_TTL_SEC,
+            expiresInSeconds: env.OTP_TTL_SECONDS,
             message: "Verification OTP sent to your email address",
         };
     };
@@ -242,7 +233,7 @@ export class DevAuthServicesClass {
 
         const pending = JSON.parse(raw);
 
-        if (pending.attempts >= MAX_OTP_ATTEMPTS) {
+        if (pending.attempts >= env.MAX_OTP_ATTEMPTS) {
             await redis.del(key);
             throw new TooManyRequestsError({
                 message: "Maximum OTP verification attempts exceeded. Please request a new OTP.",
@@ -355,7 +346,7 @@ export class DevAuthServicesClass {
             this._signinChallengeKey(challengeId),
             JSON.stringify(challengeData),
             "EX",
-            CHALLENGE_TTL_SEC,
+            env.CHALLENGE_TTL_SECONDS,
         );
 
         await MailService.sendEmail({
@@ -363,13 +354,13 @@ export class DevAuthServicesClass {
             otp,
             subject: `Your ${env.APP_NAME || "Developer"} sign-in OTP`,
             purposeText: "complete your developer account sign-in",
-            expiryMinutes: Math.ceil(CHALLENGE_TTL_SEC / 60),
+            expiryMinutes: Math.ceil(env.CHALLENGE_TTL_SECONDS / 60),
         });
 
         return {
             requiresOtp: true,
             challengeId,
-            expiresInSeconds: CHALLENGE_TTL_SEC,
+            expiresInSeconds: env.CHALLENGE_TTL_SECONDS,
             message: "OTP sent to your registered email address",
         };
     };
@@ -391,7 +382,7 @@ export class DevAuthServicesClass {
 
         const challenge = JSON.parse(raw);
 
-        if (challenge.attempts >= MAX_OTP_ATTEMPTS) {
+        if (challenge.attempts >= env.MAX_OTP_ATTEMPTS) {
             await redis.del(key);
             throw new TooManyRequestsError({
                 message: "Too many invalid OTP attempts. Please sign in again.",
@@ -575,7 +566,7 @@ export class DevAuthServicesClass {
                         attempts: 0,
                     }),
                     "EX",
-                    OTP_TTL_SEC,
+                    env.OTP_TTL_SECONDS,
                 );
 
                 await MailService.sendEmail({
@@ -583,7 +574,7 @@ export class DevAuthServicesClass {
                     otp,
                     subject: `Reset your ${env.APP_NAME || "Developer"} password`,
                     purposeText: "reset your developer account password",
-                    expiryMinutes: Math.ceil(OTP_TTL_SEC / 60),
+                    expiryMinutes: Math.ceil(env.OTP_TTL_SECONDS / 60),
                 });
             }
         }
@@ -608,7 +599,7 @@ export class DevAuthServicesClass {
 
         const resetState = JSON.parse(raw);
 
-        if (resetState.attempts >= MAX_OTP_ATTEMPTS) {
+        if (resetState.attempts >= env.MAX_OTP_ATTEMPTS) {
             await redis.del(key);
             throw new TooManyRequestsError({
                 message: "Too many failed OTP attempts. Request a new reset OTP.",
@@ -624,7 +615,7 @@ export class DevAuthServicesClass {
             throw new BadRequestError({ message: "Invalid reset OTP" });
         }
 
-        const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+        const passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
 
         const client = await pool.connect();
         try {
@@ -691,18 +682,18 @@ export class DevAuthServicesClass {
             pending.otpHash = this._otpHash(otp);
             pending.attempts = 0;
 
-            await redis.set(key, JSON.stringify(pending), "EX", OTP_TTL_SEC);
+            await redis.set(key, JSON.stringify(pending), "EX", env.OTP_TTL_SECONDS);
 
             await MailService.sendEmail({
                 to: normalizedEmail,
                 otp,
                 subject: `Verify your ${env.APP_NAME || "Developer"} account`,
                 purposeText: "complete your developer account registration",
-                expiryMinutes: Math.ceil(OTP_TTL_SEC / 60),
+                expiryMinutes: Math.ceil(env.OTP_TTL_SECONDS / 60),
             });
 
             return {
-                expiresInSeconds: OTP_TTL_SEC,
+                expiresInSeconds: env.OTP_TTL_SECONDS,
                 message: "Signup OTP resent",
             };
         }
@@ -728,7 +719,7 @@ export class DevAuthServicesClass {
                 key,
                 JSON.stringify(challenge),
                 "EX",
-                ttl > 0 ? ttl : CHALLENGE_TTL_SEC,
+                ttl > 0 ? ttl : env.CHALLENGE_TTL_SECONDS,
             );
 
             await MailService.sendEmail({
@@ -736,11 +727,11 @@ export class DevAuthServicesClass {
                 otp,
                 subject: `Your ${env.APP_NAME || "Developer"} sign-in OTP`,
                 purposeText: "complete your developer account sign-in",
-                expiryMinutes: Math.ceil(CHALLENGE_TTL_SEC / 60),
+                expiryMinutes: Math.ceil(env.CHALLENGE_TTL_SECONDS / 60),
             });
 
             return {
-                expiresInSeconds: ttl > 0 ? ttl : CHALLENGE_TTL_SEC,
+                expiresInSeconds: ttl > 0 ? ttl : env.CHALLENGE_TTL_SECONDS,
                 message: "Sign-in OTP resent",
             };
         }

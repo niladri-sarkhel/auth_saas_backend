@@ -13,10 +13,20 @@ import { requestLogger, getPublicJWKS } from "#utils";
 
 console.log(env);
 
+const allowedOrigins = env.FRONTEND_URL.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
 export const app = express();
 app
+    .set("trust proxy", 1)
     .use(helmet())
-    .use(cors())
+    .use(
+        cors({
+            origin: allowedOrigins,
+            credentials: true,
+        }),
+    )
     .use(requestLogger)
     .use(express.json())
     .use(express.urlencoded({ extended: true }))

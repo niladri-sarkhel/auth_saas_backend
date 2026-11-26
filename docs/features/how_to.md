@@ -59,3 +59,35 @@ If your app sends "Someone tried to log into your account" alerts (like Instagra
 Are you implementing password-based login, 2FA, or passwordless login for these usernames? Let me know if you'd like to see how to structure the database or rate-limiting logic for separating public usernames from private login identifiers.
 
 hey, do i have some kind of application to manage and see logs of my webapp ? i dont quite like to see the logs on the console ? btw how professional devs handle logs for their dev environment ? i may be wrong to remove logs from console or who knows 
+
+when i mean i want to remove the dev specific code  i meant developer specifig configs for the cookies setup, my frontend is hosted on cloudflare and the backend is hosted on render, and for the local machine setup, the frontend is served by reactjs on : localhost:5173, and backend on localhost:3000, but since i am using caddy, so it would be : 
+
+https://api.local
+api.local {
+    reverse_proxy localhost:3000
+}
+
+https://frontend.local
+frontend.local {
+    reverse_proxy localhost:5173
+}
+
+i want to hardcode the cookie configs, dont want to user the isProd ternary setup for dev env, i want this setting as much close as possible to the real deployed env, 
+
+and i no need to change the logger dev configs, its fine as it is, dont touch it.
+
+lets first refactor the cookie setup for my repo: 
+
+it guess it would be harcoded(i am not sure, its just a guess) : 
+{
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+    path: "/"
+}
+app.use(cors({
+    origin: "https://frontend.local",
+    credentials: true
+}));
+
+so tell me do yuo understand my requirements ? 
