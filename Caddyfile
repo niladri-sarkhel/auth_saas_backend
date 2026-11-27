@@ -3,5 +3,15 @@ api.local {
 }
 
 frontend.local {
-    reverse_proxy localhost:5173
+    handle /api/* {
+        reverse_proxy localhost:3000
+    }
+
+    handle /.well-known/* {
+        reverse_proxy localhost:3000
+    }
+
+    handle {
+        reverse_proxy localhost:5173
+    }
 }

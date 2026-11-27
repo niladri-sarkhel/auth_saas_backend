@@ -1,7 +1,12 @@
 import { env } from "#config";
-import { BadRequestError } from "#errors";
+import { BadRequestError, UnauthorizedError } from "#errors";
 import { devAuthServices } from "#services";
 import { logger } from "#utils";
+import {
+    clearDevRefreshCookie,
+    getDevRefreshCookieOptions,
+    setDevRefreshCookie,
+} from "./devCookie.helpers.js";
 
 export class DevAuthControllersClass {
     _getClientMeta = (req) => ({
@@ -13,30 +18,18 @@ export class DevAuthControllersClass {
             null,
     });
 
-    _getRefreshCookieOptions = () => ({
-        httpOnly: true,
-        secure: true,
-        sameSite: "none",
-        path: `${env.API_PREFIX || "/api/v1"}/dev/auth`,
-    });
+    _getRefreshCookieOptions = () => getDevRefreshCookieOptions();
 
     _setRefreshCookie = (res, refreshToken, expiresAt) => {
-        const maxAgeMs = expiresAt
-            ? Math.max(0, new Date(expiresAt).getTime() - Date.now())
-            : env.REFRESH_TTL_SECONDS * 1000;
-
-        res.cookie(env.DEV_REFRESH_COOKIE_NAME, refreshToken, {
-            ...this._getRefreshCookieOptions(),
-            maxAge: maxAgeMs,
-        });
+        setDevRefreshCookie(res, refreshToken, expiresAt);
     };
 
     _clearRefreshCookie = (res) => {
-        res.clearCookie(env.DEV_REFRESH_COOKIE_NAME, this._getRefreshCookieOptions());
+        clearDevRefreshCookie(res);
     };
 
     _extractRefreshToken = (req) =>
-        req.cookies?.[env.DEV_REFRESH_COOKIE_NAME] || req.body?.refreshToken || null;
+        req.cookies?.[env.DEV_REFRESH_COOKIE_NAME] || null;
 
     // =========================================================================
     // 1. SIGNUP (Request OTP -> Verify OTP)
@@ -92,7 +85,6 @@ export class DevAuthControllersClass {
                 data: {
                     developer: result.developer,
                     accessToken: result.accessToken,
-                    refreshToken: result.refreshToken,
                     sessionId: result.sessionId,
                     expiresAt: result.expiresAt,
                 },
@@ -154,7 +146,6 @@ export class DevAuthControllersClass {
                 data: {
                     developer: result.developer,
                     accessToken: result.accessToken,
-                    refreshToken: result.refreshToken,
                     sessionId: result.sessionId,
                     expiresAt: result.expiresAt,
                 },
@@ -188,13 +179,15 @@ export class DevAuthControllersClass {
                 success: true,
                 data: {
                     accessToken: tokens.accessToken,
-                    refreshToken: tokens.refreshToken,
                     sessionId: tokens.sessionId,
                     expiresAt: tokens.expiresAt,
                 },
                 error: null,
             });
         } catch (err) {
+            if (err instanceof UnauthorizedError) {
+                this._clearRefreshCookie(res);
+            }
             logger.debug({ err }, "Developer token refresh failed");
             return next(err);
         }

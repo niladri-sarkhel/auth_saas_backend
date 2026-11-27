@@ -217,3 +217,5 @@ post : http://localhost:3000/api/v1/dev/me/delete/verify-account-deletion
 
 in this state the user can signin, but can not do any account related stuffs untill the user manually cancels the deletion. if the user cancels the account deletion before the scheduled deletion time, the account is restored, otherwise it keeps in this pending deletion state, and the user can not do anything but signin, he has only one feature enabled : cancel deletion, every other features are disabled
 */
+
+##### user features

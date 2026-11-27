@@ -1,5 +1,6 @@
 import { BadRequestError } from "#errors";
 import { devMeServices } from "#services";
+import { clearDevRefreshCookie } from "./devCookie.helpers.js";
 
 export class DevMeControllersClass {
     _getDeveloperId = (req) => {
@@ -77,26 +78,34 @@ export class DevMeControllersClass {
         }
     };
 
+    _getEmailChangeToken = (req) => {
+        const raw = req.headers["x-email-change-token"];
+        const token = Array.isArray(raw) ? raw[0] : raw;
+        const trimmed = typeof token === "string" ? token.trim() : "";
+
+        if (!trimmed) {
+            throw new BadRequestError({
+                message: "Missing x-email-change-token header",
+            });
+        }
+
+        return trimmed;
+    };
+
     addNewEmailForChange = async (req, res, next) => {
         try {
             const developerId = this._getDeveloperId(req);
-            const { email, emailChangeToken } = req.body ?? {};
-            const headerToken = req.headers["x-email-change-token"];
-            const resolvedToken = emailChangeToken || headerToken;
+            const { email } = req.body ?? {};
+            const emailChangeToken = this._getEmailChangeToken(req);
 
             if (!email) {
                 throw new BadRequestError({ message: "New email is required" });
-            }
-            if (!resolvedToken) {
-                throw new BadRequestError({
-                    message: "Email change session token is required",
-                });
             }
 
             const data = await devMeServices.addNewEmailForChange({
                 developerId,
                 email,
-                emailChangeToken: resolvedToken,
+                emailChangeToken,
             });
 
             return res.status(200).json({
@@ -112,24 +121,20 @@ export class DevMeControllersClass {
     verifyNewEmailForChange = async (req, res, next) => {
         try {
             const developerId = this._getDeveloperId(req);
-            const { otp, emailChangeToken } = req.body ?? {};
-            const headerToken = req.headers["x-email-change-token"];
-            const resolvedToken = emailChangeToken || headerToken;
+            const { otp } = req.body ?? {};
+            const emailChangeToken = this._getEmailChangeToken(req);
 
             if (!otp) {
                 throw new BadRequestError({ message: "OTP is required" });
-            }
-            if (!resolvedToken) {
-                throw new BadRequestError({
-                    message: "Email change session token is required",
-                });
             }
 
             const data = await devMeServices.verifyNewEmailForChange({
                 developerId,
                 otp,
-                emailChangeToken: resolvedToken,
+                emailChangeToken,
             });
+
+            clearDevRefreshCookie(res);
 
             return res.status(200).json({
                 success: true,
@@ -186,6 +191,8 @@ export class DevMeControllersClass {
                 newPassword: resolvedNewPassword,
             });
 
+            clearDevRefreshCookie(res);
+
             return res.status(200).json({
                 success: true,
                 data,
@@ -235,6 +242,8 @@ export class DevMeControllersClass {
                 developerId,
                 otp,
             });
+
+            clearDevRefreshCookie(res);
 
             return res.status(200).json({
                 success: true,

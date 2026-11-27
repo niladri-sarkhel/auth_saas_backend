@@ -70,10 +70,15 @@ export class DevAuthServicesClass {
         }
 
         if (dev.account_status === "deleted") {
-            throw new ForbiddenError({
-                message:
-                    "Account is scheduled for deletion. Cancel deletion to restore access.",
-            });
+            if (
+                dev.deletion_scheduled_for &&
+                new Date(dev.deletion_scheduled_for) <= new Date()
+            ) {
+                throw new ForbiddenError({
+                    message: "The 30-day account deletion grace period has expired.",
+                });
+            }
+            return;
         }
 
         if (dev.account_status !== "active") {
@@ -99,7 +104,7 @@ export class DevAuthServicesClass {
         const key = this._failedLoginKey(email);
         const attempts = await redis.incr(key);
         if (attempts === 1) {
-            await redis.expire(key, env.LOGIN_LOCK_TTL_SEC);
+            await redis.expire(key, env.LOGIN_LOCK_TTL_SECONDS);
         }
     };
 
@@ -311,7 +316,7 @@ export class DevAuthServicesClass {
         await this._checkLoginLockout(normalizedEmail);
 
         const { rows } = await pool.query(
-            `SELECT id, email, password_hash, account_status
+            `SELECT id, email, password_hash, account_status, deleted_at, deletion_scheduled_for
              FROM developers
              WHERE lower(email) = $1
              LIMIT 1`,
@@ -401,7 +406,7 @@ export class DevAuthServicesClass {
         }
 
         const { rows } = await pool.query(
-            `SELECT id, email, account_status
+            `SELECT id, email, account_status, deleted_at, deletion_scheduled_for
              FROM developers
              WHERE id = $1
              LIMIT 1`,
@@ -425,6 +430,8 @@ export class DevAuthServicesClass {
                 id: dev.id,
                 email: dev.email,
                 accountStatus: dev.account_status,
+                deletedAt: dev.deleted_at,
+                deletionScheduledFor: dev.deletion_scheduled_for,
             },
             ...tokens,
         };
@@ -443,7 +450,7 @@ export class DevAuthServicesClass {
 
         const { rows } = await pool.query(
             `SELECT s.id, s.developer_id, s.family_id, s.is_revoked, s.expires_at,
-                    d.email, d.account_status
+                    d.email, d.account_status, d.deletion_scheduled_for
              FROM developer_sessions s
              JOIN developers d ON d.id = s.developer_id
              WHERE s.refresh_token_hash = $1
@@ -487,6 +494,7 @@ export class DevAuthServicesClass {
         this._ensureCanAuthenticate({
             id: session.developer_id,
             account_status: session.account_status,
+            deletion_scheduled_for: session.deletion_scheduled_for,
         });
 
         const client = await pool.connect();

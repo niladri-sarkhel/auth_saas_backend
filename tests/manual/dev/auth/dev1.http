@@ -25,9 +25,7 @@ Content-Type: application/json
 
 {{
   $global.dev1AccessToken = response.parsedBody?.data?.accessToken;
-  $global.dev1RefreshToken = response.parsedBody?.data?.refreshToken;
   console.log("dev1 accessToken:", $global.dev1AccessToken);
-  console.log("dev1 refreshToken:", $global.dev1RefreshToken);
 }}
 
 ### 3. dev1-resend-signup-otp
@@ -77,35 +75,21 @@ Content-Type: application/json
 
 {{
   $global.dev1AccessToken = response.parsedBody?.data?.accessToken;
-  $global.dev1RefreshToken = response.parsedBody?.data?.refreshToken;
   console.log("dev1 accessToken:", $global.dev1AccessToken);
-  console.log("dev1 refreshToken:", $global.dev1RefreshToken);
 }}
 
-### 7. dev1-refresh
+### 7. dev1-refresh (uses HttpOnly cookie from cookie jar)
 # @name dev1-refresh
 POST {{devAuthUrl}}/refresh
-Content-Type: application/json
-
-{
-  "refreshToken": "{{dev1RefreshToken}}"
-}
 
 {{
   $global.dev1AccessToken = response.parsedBody?.data?.accessToken;
-  $global.dev1RefreshToken = response.parsedBody?.data?.refreshToken;
   console.log("rotated dev1 accessToken:", $global.dev1AccessToken);
-  console.log("rotated dev1 refreshToken:", $global.dev1RefreshToken);
 }}
 
-### 8. dev1-signout
+### 8. dev1-signout (uses HttpOnly cookie from cookie jar)
 # @name dev1-signout
 POST {{devAuthUrl}}/signout
-Content-Type: application/json
-
-{
-  "refreshToken": "{{dev1RefreshToken}}"
-}
 
 ### 9. dev1-forgot-password
 # @name dev1-forgot-password
