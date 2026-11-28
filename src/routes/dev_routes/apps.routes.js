@@ -3,10 +3,11 @@
 import { Router } from "express";
 import { resolveTenant } from "#middlewares";
 import { signup, verifyEmail, signin, refresh, signout, resendOtp } from "#controllers";
+import { requireDevAuth } from "#middlewares"; // attach your developer access-token middleware
 
 export const appsRouter = Router();
 
-appsRouter.use(resolveTenant);
+meRouter.use(requireDevAuth);
 
 appsRouter.post("/", getDevProfile);
 
