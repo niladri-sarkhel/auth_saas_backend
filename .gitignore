@@ -10,6 +10,7 @@ jspm_packages/
 *.env
 
 # =================( BUILD & GENERATED ARTIFACTS )=================
+dummy/
 dist/
 build/
 out/

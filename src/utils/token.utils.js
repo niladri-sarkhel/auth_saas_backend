@@ -14,8 +14,16 @@ export async function getPublicJWKS() {
     };
 }
 
-export async function signAccessToken({ userId, sessionId, envId, applicationId, email }) {
+export async function signAccessToken({
+    userId,
+    sessionId,
+    envId,
+    applicationId,
+    email,
+    expiresInSec = 900,
+}) {
     const { privateKey } = await keyPairPromise;
+    const ttlSeconds = Math.max(60, Number(expiresInSec) || 900);
     return new SignJWT({
         sid: sessionId,
         env_id: envId,
@@ -27,7 +35,7 @@ export async function signAccessToken({ userId, sessionId, envId, applicationId,
         .setIssuedAt()
         .setIssuer('auth_saas')
         .setAudience(applicationId)
-        .setExpirationTime('15m')
+        .setExpirationTime(`${ttlSeconds}s`)
         .sign(privateKey);
 }
 
